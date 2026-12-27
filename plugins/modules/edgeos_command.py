@@ -8,14 +8,12 @@ __metaclass__ = type
 
 DOCUMENTATION = '''
 module: edgeos_command
-deprecated:
-  removed_in: 6.0.0
-  why: This collection and all content in it is unmaintained and deprecated.
-  alternative: Unknown.
 author:
+  - LemcheNET Ansible (@LemcheNET-Ansible)
   - Chad Norgan (@beardymcbeards)
   - Sam Doran (@samdoran)
 short_description: Run one or more commands on EdgeOS devices
+version_added: 1.0.0
 description:
   - This command module allows running one or more commands on a remote
     device running EdgeOS, such as the Ubiquiti EdgeRouter.
@@ -26,9 +24,11 @@ description:
     is not set, the default number of 10000 is used.
   - "This is a network module and requires C(connection: network_cli)
     in order to work properly."
-  - For more information please see the L(Network Guide,../network/getting_started/index.html).
+  - For more information please see the L(Network Guide,https://docs.ansible.com/ansible/latest/network/getting_started/index.html).
 options:
   commands:
+    type: list
+    elements: raw
     description:
       - The commands or ordered set of commands that should be run against the
         remote device. The output of the command is returned to the playbook.
@@ -36,12 +36,15 @@ options:
         until the condition is met or the number of retries is exceeded.
     required: true
   wait_for:
+    type: list
+    elements: str
     description:
       - Causes the task to wait for a specific condition to be met before
         moving forward. If the condition is not met before the specified
         number of retries is exceeded, the task will fail.
     required: false
   match:
+    type: str
     description:
       - Used in conjunction with C(wait_for) to create match policy. If set to
         C(all), then all conditions in C(wait_for) must be met. If set to
@@ -50,6 +53,7 @@ options:
     default: 'all'
     choices: ['any', 'all']
   retries:
+    type: int
     description:
       - Number of times a command should be tried before it is considered failed.
         The command is run on the target device and evaluated against the
@@ -57,6 +61,7 @@ options:
     required: false
     default: 10
   interval:
+    type: int
     description:
       - The number of seconds to wait between C(retries) of the command.
     required: false
@@ -71,11 +76,11 @@ notes:
 EXAMPLES = """
 tasks:
   - name: Reboot the device
-    community.network.edgeos_command:
+    lemchenet.edgeos.edgeos_command:
       commands: reboot now
 
   - name: Show the configuration for eth0 and eth1
-    community.network.edgeos_command:
+    lemchenet.edgeos.edgeos_command:
       commands: show interfaces ethernet {{ item }}
     loop:
       - eth0
@@ -100,7 +105,7 @@ from ansible.module_utils._text import to_text
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.parsing import Conditional
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.utils import transform_commands, to_lines
-from ansible_collections.community.network.plugins.module_utils.network.edgeos.edgeos import run_commands
+from ansible_collections.lemchenet.edgeos.plugins.module_utils.network.edgeos.edgeos import run_commands
 
 
 def parse_commands(module, warnings):
@@ -120,8 +125,8 @@ def parse_commands(module, warnings):
 
 def main():
     spec = dict(
-        commands=dict(type='list', required=True),
-        wait_for=dict(type='list'),
+        commands=dict(type='list', elements='raw', required=True),
+        wait_for=dict(type='list', elements='str'),
         match=dict(default='all', choices=['all', 'any']),
         retries=dict(default=10, type='int'),
         interval=dict(default=1, type='int')

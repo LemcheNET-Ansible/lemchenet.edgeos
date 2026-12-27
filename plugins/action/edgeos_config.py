@@ -19,6 +19,10 @@
 from __future__ import (absolute_import, division, print_function)
 __metaclass__ = type
 
+import os
+
+from ansible.errors import AnsibleError
+from ansible.module_utils._text import to_text
 from ansible_collections.ansible.netcommon.plugins.action.network import ActionModule as ActionNetworkModule
 
 
@@ -34,3 +38,24 @@ class ActionModule(ActionNetworkModule):
                                            ' name of network_cli connection type.' % self._play_context.connection}
 
         return super(ActionModule, self).run(task_vars=task_vars)
+
+    def _handle_src_option(self, convert_data=True):
+        """Pass the src file to the module as it is, without Jinja2.
+
+        Upstream templated src (deprecated in ansible.netcommon). A set/delete script is plain text;
+        template it first with ansible.builtin.template if it needs variables.
+        """
+        src = self._task.args.get('src')
+        working_path = self._get_working_path()
+        if os.path.isabs(src):
+            source = src
+        else:
+            source = (self._loader.path_dwim_relative(working_path, 'files', src)
+                      or self._loader.path_dwim_relative(working_path, 'templates', src))
+        if not source or not os.path.exists(source):
+            raise AnsibleError('path specified in src not found: %s' % src)
+        try:
+            with open(source, 'r') as f:
+                self._task.args['src'] = to_text(f.read())
+        except IOError as e:
+            raise AnsibleError('unable to load src file {0}: {1}'.format(source, e.strerror))

@@ -10,24 +10,24 @@ __metaclass__ = type
 DOCUMENTATION = '''
 ---
 module: edgeos_facts
-deprecated:
-  removed_in: 6.0.0
-  why: This collection and all content in it is unmaintained and deprecated.
-  alternative: Unknown.
 author:
-    - Nathaniel Case (@Qalthos)
-    - Sam Doran (@samdoran)
+  - LemcheNET Ansible (@LemcheNET-Ansible)
+  - Nathaniel Case (@Qalthos)
+  - Sam Doran (@samdoran)
 short_description: Collect facts from remote devices running EdgeOS
+version_added: 1.0.0
 description:
   - Collects a base set of device facts from a remote device that
     is running EdgeOS. This module prepends all of the
-    base network fact keys with U(ansible_net_<fact>). The facts
+    base network fact keys with C(ansible_net_<fact>). The facts
     module will always collect a base set of facts from the device
     and can enable or disable collection of additional facts.
 notes:
   - Tested against EdgeOS 1.9.7
 options:
   gather_subset:
+    type: list
+    elements: str
     description:
       - When supplied, this argument will restrict the facts collected
         to a given subset. Possible values for this argument include
@@ -36,20 +36,20 @@ options:
         with an initial C(!) to specify that a specific subset should
         not be collected.
     required: false
-    default: "!config"
+    default: ["!config"]
 '''
 
 EXAMPLES = """
 - name: Collect all facts from the device
-  community.network.edgeos_facts:
+  lemchenet.edgeos.edgeos_facts:
     gather_subset: all
 
 - name: Collect only the config and default facts
-  community.network.edgeos_facts:
+  lemchenet.edgeos.edgeos_facts:
     gather_subset: config
 
 - name: Collect everything exception the config
-  community.network.edgeos_facts:
+  lemchenet.edgeos.edgeos_facts:
     gather_subset: "!config"
 """
 
@@ -91,8 +91,7 @@ ansible_net_gather_subset:
 import re
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.six import iteritems
-from ansible_collections.community.network.plugins.module_utils.network.edgeos.edgeos import run_commands
+from ansible_collections.lemchenet.edgeos.plugins.module_utils.network.edgeos.edgeos import run_commands
 
 
 class FactsBase(object):
@@ -244,7 +243,7 @@ VALID_SUBSETS = frozenset(FACT_SUBSETS.keys())
 
 def main():
     spec = dict(
-        gather_subset=dict(default=['!config'], type='list')
+        gather_subset=dict(default=['!config'], type='list', elements='str')
     )
 
     module = AnsibleModule(argument_spec=spec,
@@ -298,7 +297,7 @@ def main():
         facts.update(inst.facts)
 
     ansible_facts = dict()
-    for key, value in iteritems(facts):
+    for key, value in facts.items():
         key = 'ansible_net_%s' % key
         ansible_facts[key] = value
 

@@ -1,0 +1,29 @@
+namespace: lemchenet
+name: edgeos
+version: 0.0.0
+readme: README.md
+authors:
+  - Valdemar Lemche (https://github.com/atterdag)
+description: >-
+  EdgeOS (Ubiquiti EdgeRouter) modules forked from community.network 5.1.0: edgeos_config with
+  commit-confirm, edgeos_confirm, edgeos_command, edgeos_facts, declarative modules per resource, and
+  operational modules (ping, traceroute, restart, reboot, show).
+license:
+  - GPL-3.0-or-later
+tags: [networking, edgeos, edgerouter, ubiquiti]
+dependencies:
+  ansible.netcommon: ">=6.0.0"
+repository: https://github.com/LemcheNET-Ansible/lemchenet.edgeos
+issues: https://github.com/LemcheNET-Ansible/lemchenet.edgeos/issues
+build_ignore:
+  - .ansible-lint
+  - .github
+  - .gitignore
+  - .work
+  - .yamllint
+  - Makefile
+  - changelogs/.plugin-cache.yaml
+  - changelogs/fragments
+  - requirements
+  - tests
+  - tools

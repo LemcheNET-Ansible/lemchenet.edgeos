@@ -7,11 +7,9 @@ __metaclass__ = type
 
 DOCUMENTATION = '''
 ---
-deprecated:
-  removed_in: 6.0.0
-  why: This collection and all content in it is unmaintained and deprecated.
-  alternative: Unknown.
-author: Unknown (!UNKNOWN)
+author:
+  - LemcheNET Ansible (@LemcheNET-Ansible)
+  - Unknown (!UNKNOWN)
 name: edgeos
 short_description: Use edgeos cliconf to run command on EdgeOS platform
 description:
@@ -29,6 +27,12 @@ from ansible.module_utils._text import to_text
 from ansible.module_utils.common._collections_compat import Mapping
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.utils import to_list
 from ansible.plugins.cliconf import CliconfBase
+
+# vyatta-config-mgmt.pl --action=commit-confirm (EdgeOS 1.x to 3.x)
+COMMIT_CONFIRM_PROMPT = r"Proceed\? \[yes\]"
+CONFIRM_JOB = '/var/run/confirm.job'
+PENDING = 'EDGEOS-CONFIRM-PENDING'
+NONE_PENDING = 'EDGEOS-CONFIRM-NONE'
 
 
 class Cliconf(CliconfBase):
@@ -63,12 +67,37 @@ class Cliconf(CliconfBase):
     def get(self, command, prompt=None, answer=None, sendonly=False, newline=True, check_all=False):
         return self.send_command(command=command, prompt=prompt, answer=answer, sendonly=sendonly, newline=newline, check_all=check_all)
 
-    def commit(self, comment=None):
-        if comment:
-            command = 'commit comment "{0}"'.format(comment)
+    def commit(self, comment=None, confirm_timeout=None):
+        """Commit the configure session.
+
+        With confirm_timeout (minutes), use EdgeOS commit-confirm: the router schedules a reboot into
+        the saved boot config, and commits; the reboot fires unless confirm() runs in time.
+        commit-confirm asks "Proceed? [yes]" first, answered here.
+        """
+        if confirm_timeout:
+            command = 'commit-confirm {0}'.format(int(confirm_timeout))
         else:
             command = 'commit'
-        self.send_command(command)
+        if comment:
+            command += ' comment "{0}"'.format(comment.replace('"', "'"))
+        if confirm_timeout:
+            return self.send_command(command, prompt=COMMIT_CONFIRM_PROMPT, answer='y')
+        return self.send_command(command)
+
+    def confirm(self):
+        """Cancel the rollback reboot of a pending commit-confirm (configure mode)."""
+        return self.send_command('confirm')
+
+    def confirm_pending(self):
+        """True while a commit-confirm waits for confirm (its at job is recorded in CONFIRM_JOB)."""
+        # The quotes keep the echoed command line from matching the tokens.
+        out = self.send_command("test -e {0} && echo EDGEOS-CONFIRM-'PENDING' || echo EDGEOS-CONFIRM-'NONE'".format(CONFIRM_JOB))
+        out = to_text(out, errors='surrogate_or_strict')
+        if PENDING in out:
+            return True
+        if NONE_PENDING in out:
+            return False
+        raise AnsibleConnectionFailure('cannot tell whether a commit-confirm is pending: %s' % out)
 
     def discard_changes(self, *args, **kwargs):
         self.send_command('exit discard')
@@ -102,6 +131,7 @@ class Cliconf(CliconfBase):
             'supports_diff_replace': False,
             'supports_commit': True,
             'supports_rollback': False,
+            'supports_commit_confirm': True,
             'supports_defaults': False,
             'supports_onbox_diff': False,
             'supports_commit_comment': True,
@@ -114,6 +144,6 @@ class Cliconf(CliconfBase):
 
     def get_capabilities(self):
         result = super(Cliconf, self).get_capabilities()
-        result['rpc'] += ['commit', 'discard_changes', 'run_commands']
+        result['rpc'] += ['commit', 'confirm', 'confirm_pending', 'discard_changes', 'run_commands']
         result['device_operations'] = self.get_device_operations()
         return json.dumps(result)

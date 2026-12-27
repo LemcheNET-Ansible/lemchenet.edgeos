@@ -1,0 +1,6 @@
+---
+breaking_changes:
+  - The collection needs ansible-core 2.20 or later. Before, it allowed 2.15.
+bugfixes:
+  - edgeos_facts - no longer use ``ansible.module_utils.six``, which ansible-core deprecated.
+  - edgeos_command, edgeos_config, edgeos_facts - fix broken links in the documentation.

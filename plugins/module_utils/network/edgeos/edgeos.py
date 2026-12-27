@@ -35,6 +35,8 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.u
 from ansible.module_utils.connection import Connection, ConnectionError
 
 _DEVICE_CONFIGS = None
+# Without counters, comments and times.
+ACTIVE_RULES = "(sudo -n iptables-save; sudo -n ip6tables-save) 2>/dev/null | grep -v '^[#:]' | md5sum"
 
 
 def get_connection(module):
@@ -103,33 +105,129 @@ def run_commands(module, commands, check_rc=True):
     return responses
 
 
-def load_config(module, commands, commit=False, comment=None):
-    connection = get_connection(module)
-
+def confirm_pending(module):
+    """True while a commit-confirm on the device waits for confirm."""
     try:
-        out = connection.edit_config(commands)
+        return get_connection(module).confirm_pending()
     except ConnectionError as exc:
         module.fail_json(msg=to_text(exc))
 
-    diff = None
-    if module._diff:
-        out = connection.get('compare')
-        out = to_text(out, errors='surrogate_or_strict')
 
-        if not out.startswith('No changes'):
-            diff = out.strip()
+def _discard(connection):
+    """Leave configure mode and drop the session's changes; never raises."""
+    try:
+        connection.discard_changes()
+    except ConnectionError:
+        pass
 
+
+def _shown(out):
+    """The output of a compare, without the configure-mode prompt's "[edit]" line that can trail it."""
+    out = to_text(out, errors='surrogate_or_strict').strip()
+    while out.endswith('[edit]'):
+        out = out[:-len('[edit]')].rstrip()
+    return '' if out.startswith('No changes') else out
+
+
+def unsaved(module):
+    """Where the running configuration differs from the saved one, as compare's "[edit ...]" lines. Not what differs:
+    that can be a secret that this module does not know."""
+    connection = get_connection(module)
+    try:
+        connection.get('configure')
+        out = _shown(connection.get('compare saved'))
+    except ConnectionError as exc:
+        module.fail_json(msg='cannot compare the running configuration with the saved one: %s' % to_text(exc))
+    finally:
+        _discard(connection)
+    if not out:
+        return []
+    return [line for line in out.splitlines() if line.startswith('[edit')] or ['[edit]']
+
+
+def _state(connection):
+    """The running configuration and a fingerprint of the active firewall. Both, because EdgeOS can change the active rules
+    of a rule set and then record that the rule set failed, so that its configuration looks untouched."""
+    config = to_text(connection.get_config(), errors='surrogate_then_replace').strip()
+    return config, to_text(connection.get(ACTIVE_RULES), errors='surrogate_then_replace').strip()
+
+
+def _failed_commit(connection, before, confirm_timeout):
+    """After a failed commit: EdgeOS applies what it can and does not undo it. Cancels the rollback reboot only if the
+    device is as it was. Returns what to tell, and whether the device is (or can be) half applied."""
+    _discard(connection)
+    back = 'It reboots into its saved configuration within %s minutes; do not confirm or save.' % confirm_timeout
+    try:
+        pending = bool(confirm_timeout) and connection.confirm_pending()
+        same = _state(connection) == before
+    except ConnectionError as exc:
+        return 'The device may be half applied: reading it back failed (%s). Do not confirm or save; %s' % (
+            to_text(exc), 'the rollback reboot was not cancelled.' if confirm_timeout else 'check it by hand.'), True
+    if not same:
+        return 'THE DEVICE IS HALF APPLIED: part of the change is active. ' + (
+            back if pending else 'No reboot is scheduled. Do not save: a reboot brings the saved configuration back.'), True
+    if not pending:
+        return 'The device is as it was before.', False
+    try:
+        connection.get('configure')
+        connection.confirm()
+        connection.get('exit')
+    except ConnectionError as exc:
+        return 'The device is as it was before, but the rollback reboot could not be cancelled (%s): run confirm on ' \
+               'the device.' % to_text(exc), False
+    return 'The device is as it was before, and the rollback reboot was cancelled.', False
+
+
+def load_config(module, commands, commit=False, comment=None, confirm_timeout=None, save_before=False):
+    """Load commands into a configure session; commit, or discard.
+
+    Returns the device's compare output (the diff), or None if the session holds no change.
+    Any failure discards the session first, so the device is never left in configure mode with a
+    partial candidate. With confirm_timeout, the commit is a commit-confirm; if that commit fails,
+    the scheduled rollback reboot is cancelled only if the device is as it was before.
+    """
+    connection = get_connection(module)
+    before = None
     if commit:
         try:
-            out = connection.commit(comment)
-        except ConnectionError:
-            connection.discard_changes()
-            module.fail_json(msg='commit failed: %s' % out)
+            before = _state(connection)
+        except ConnectionError as exc:
+            module.fail_json(msg='reading the device before the commit failed: %s' % to_text(exc))
 
-    if not commit:
-        connection.discard_changes()
-    else:
-        connection.get('exit')
+    try:
+        connection.edit_config(commands)
+    except ConnectionError as exc:
+        _discard(connection)
+        module.fail_json(msg='loading the configuration failed, session discarded: %s' % to_text(exc))
 
-    if diff:
+    try:
+        # Deleting and re-setting a subtree to the same values marks the session changed, and compare
+        # can then print nothing: no diff means no change, never a commit.
+        diff = _shown(connection.get('compare')) or None
+    except ConnectionError as exc:
+        _discard(connection)
+        module.fail_json(msg='compare failed, session discarded: %s' % to_text(exc))
+
+    if not commit or diff is None:
+        _discard(connection)
         return diff
+
+    if save_before:
+        try:
+            connection.get('save')
+        except ConnectionError as exc:
+            _discard(connection)
+            module.fail_json(msg='save before commit failed, session discarded: %s' % to_text(exc))
+
+    try:
+        connection.commit(comment, confirm_timeout)
+    except ConnectionError as exc:
+        state, half = _failed_commit(connection, before, confirm_timeout)
+        module.fail_json(msg='%s The commit failed: %s' % (state, to_text(exc)), half_applied=half)
+
+    if confirm_timeout and not connection.confirm_pending():
+        connection.get('exit')
+        module.fail_json(msg='commit-confirm committed but no rollback reboot is scheduled; check the device')
+
+    connection.get('exit')
+    return diff

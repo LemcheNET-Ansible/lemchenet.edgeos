@@ -1,0 +1,118 @@
+---
+# Does a change made by the declarative modules commit, confirm, save and come off again? Start it with
+# tests/live/run. It adds one static host name to the router and removes it, each with a 5-minute rollback.
+# If a step between a commit and its confirm fails, the router reboots into its saved configuration.
+- name: Commit, confirm and remove a harmless static host name
+  hosts: all
+  gather_facts: false
+  connection: ansible.netcommon.network_cli
+  vars:
+    test_name: ansible-live-test.invalid     # .invalid never exists in DNS (RFC 2606)
+    test_address: 192.0.2.77                 # documentation range (RFC 5737)
+    test_minutes: 5
+    test_rescue: >-
+      The change is committed but not confirmed: the router reboots within {{ test_minutes }} minutes.
+      To prevent that, run on the router: configure, then confirm, then exit.
+  tasks:
+    - name: Before | Look for unsaved changes
+      lemchenet.edgeos.edgeos_command:
+        commands:
+          - cli-shell-api showConfig --show-cfg1 /config/config.boot --show-cfg2 @ACTIVE --show-context-diff | wc -l
+      check_mode: false    # only reads
+      register: unsaved
+
+    - name: Before | Look for a planned reboot
+      lemchenet.edgeos.edgeos_show_facts:
+        show: [reboot]
+
+    - name: Before | Read the static host names
+      lemchenet.edgeos.edgeos_gather:
+        types: [static_host]
+      register: before
+
+    - name: Before | The router is ready for the test
+      ansible.builtin.assert:
+        that:
+          - unsaved.stdout_lines[0] | last | trim == '0'
+          - not ansible_facts.edgeos_show.reboot.data.scheduled
+          - test_name not in names
+        fail_msg: >-
+          Nothing was changed. The router has unsaved changes (the test would save them), a planned reboot,
+          or already a host name {{ test_name }}.
+      vars:
+        names: "{{ before.objects.static_host | default([]) | map(attribute='name') | list }}"
+
+    - name: Add | Commit with a rollback
+      lemchenet.edgeos.edgeos_static_host:
+        name: "{{ test_name }}"
+        inet: ["{{ test_address }}"]
+        confirm_timeout: "{{ test_minutes }}"
+      register: added
+
+    - name: Add | Only the host name changes
+      ansible.builtin.assert:
+        that:
+          - added.changed
+          - added.commands == ['set system static-host-mapping host-name ' ~ test_name ~ ' inet ' ~ test_address]
+        fail_msg: "{{ added.commands }} {{ '' if ansible_check_mode else test_rescue }}"
+
+    - name: Add and remove
+      when: not ansible_check_mode
+      block:
+        - name: Add | Read it back
+          lemchenet.edgeos.edgeos_gather:
+            types: [static_host]
+          register: during
+
+        - name: Add | It is there and a rollback is pending
+          ansible.builtin.assert:
+            that:
+              - added.confirm_pending
+              - during.objects.static_host | selectattr('name', 'equalto', test_name) | map(attribute='inet') | first == [test_address]
+            fail_msg: "{{ test_rescue }}"
+
+        - name: Add | Confirm and save
+          lemchenet.edgeos.edgeos_confirm:
+
+        - name: Add | Declare it again
+          lemchenet.edgeos.edgeos_static_host:
+            name: "{{ test_name }}"
+            inet: ["{{ test_address }}"]
+          register: again
+
+        - name: Add | The second time changes nothing
+          ansible.builtin.assert:
+            that: not again.changed
+
+        - name: Remove | Commit with a rollback
+          lemchenet.edgeos.edgeos_static_host:
+            name: "{{ test_name }}"
+            state: absent
+            confirm_timeout: "{{ test_minutes }}"
+          register: removed
+
+        - name: Remove | Read it back
+          lemchenet.edgeos.edgeos_gather:
+            types: [static_host]
+          register: after
+
+        - name: Remove | The host names are as before
+          ansible.builtin.assert:
+            that:
+              - removed.changed
+              - after.objects == before.objects
+            fail_msg: "{{ test_rescue }}"
+
+        - name: Remove | Confirm and save
+          lemchenet.edgeos.edgeos_confirm:
+
+        - name: After | Look for unsaved changes
+          lemchenet.edgeos.edgeos_command:
+            commands:
+              - cli-shell-api showConfig --show-cfg1 /config/config.boot --show-cfg2 @ACTIVE --show-context-diff | wc -l
+          register: unsaved_after
+
+        - name: After | Everything is saved
+          ansible.builtin.assert:
+            that: unsaved_after.stdout_lines[0] | last | trim == '0'
+            success_msg: The modules commit, confirm, save and remove. The router is as it was before.

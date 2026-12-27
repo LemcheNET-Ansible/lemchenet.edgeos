@@ -1,0 +1,10 @@
+---
+# For the checks. From GitHub, so that they do not depend on Ansible Galaxy. ansible.utils is a
+# dependency of ansible.netcommon.
+collections:
+  - name: https://github.com/ansible-collections/ansible.utils.git
+    type: git
+    version: v6.1.1
+  - name: https://github.com/ansible-collections/ansible.netcommon.git
+    type: git
+    version: v8.8.1

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# tests/live/run [check|apply] [ansible-playbook options]: run first-commit.yml with the modules of this checkout.
+# check (default) loads the first change, compares and discards it. apply commits.
+# It changes a real router. Set ROUTER to its address and JUMP to the ssh host that reaches it.
+set -euo pipefail
+mode=${1:-check}; shift || true
+case $mode in
+  check) options=(--check --diff) ;;
+  apply) options=(--diff) ;;
+  *) echo "usage: tests/live/run [check|apply] [ansible-playbook options]" >&2; exit 2 ;;
+esac
+root=$(cd "$(dirname "$0")/../.." && pwd)
+venv=${ANSIBLE_VENV:-$HOME/.virtualenvs/ansible}
+router=${ROUTER:?set ROUTER to the address of the router} jump=${JUMP:?set JUMP to the ssh host that reaches it}
+# Without a certificate the first task would only time out.
+exec 3< <(exec ssh -n -o BatchMode=yes -o ConnectTimeout=10 -W "$router:22" "$jump" </dev/null 2>/dev/null)
+probe=$!
+IFS= read -r -t 15 banner <&3 || true
+kill "$probe" 2>/dev/null || true
+exec 3<&-
+[[ ${banner:-} == SSH-* ]] || {
+  echo "no connection to the router through $jump: is the certificate still valid?" >&2; exit 1; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/ansible_collections/lemchenet"
+# This checkout before the installed collection, which can be another version.
+ln -s "$root" "$tmp/ansible_collections/lemchenet/edgeos"
+deps=$("$venv/bin/python" -c 'import ansible_collections.ansible.netcommon as m, os; print(os.path.dirname(os.path.dirname(os.path.dirname(m.__path__[0]))))')
+export ANSIBLE_COLLECTIONS_PATH="$tmp:$deps" ANSIBLE_NOCOWS=1 ANSIBLE_PYTHON_INTERPRETER=auto_silent
+"$venv/bin/ansible-playbook" -i "$router," "$root/tests/live/first-commit.yml" "${options[@]}" \
+  -e ansible_network_os=lemchenet.edgeos.edgeos \
+  -e "{\"ansible_libssh_proxy_command\": \"ssh -W %h:%p $jump\", \"ansible_command_timeout\": 120}" "$@"
