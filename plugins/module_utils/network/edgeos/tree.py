@@ -12,7 +12,7 @@ __metaclass__ = type
 import re
 import shlex
 
-from ansible.module_utils._text import to_native
+from ansible.module_utils.common.text.converters import to_native
 
 BARE = re.compile(r'^[A-Za-z0-9_./:@,+=-]+$')
 # A quote ends the quoting, and '?' and control characters are keys to the device's shell.

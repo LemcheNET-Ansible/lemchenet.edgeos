@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - edgeos_command, edgeos_config - give warnings with ``AnsibleModule.warn``. ansible-core 2.23 no longer takes them from the result of a module.
+  - edgeos_facts - no longer return an empty list of warnings, for the same reason.
+  - All plugins - no longer use ``ansible.module_utils._text`` and ``ansible.module_utils.common._collections_compat``, which ansible-core 2.24 removes.
