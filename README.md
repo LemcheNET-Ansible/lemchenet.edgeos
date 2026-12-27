@@ -241,13 +241,13 @@ ROUTER=192.0.2.1 JUMP=jump.example.com tests/live/run
 
 ## Status
 
-Nothing is released from this repository yet. The first release is 3.0.0: versions 1 and 2 were private.
+Versions 1 and 2 were private. [CHANGELOG.rst](CHANGELOG.rst) starts with 3.0.0.
 
 - **Tested:** 179 unit tests and `ansible-test sanity`, with the newest ansible-core and with 2.20.
-- **On a router:** used on one EdgeRouter 4. Only `edgeos_static_host` has a repeatable test there, for
-  version 2.0.0. No other model was tried.
+- **On a router:** used on one EdgeRouter 4. `tests/live/run apply` passed there for 3.0.0, with ansible-core
+  2.22: it commits, confirms, saves and removes one `edgeos_static_host`. No other model was tried.
 - **Not tested on a router:** the modules for site-to-site VPN, SNMP v3, sFlow, the advanced queue and
-  PPPoE were only loaded in check mode, never committed.
+  PPPoE were only loaded in check mode, never committed. The rollback was not triggered with 3.0.0.
 
 ## Licence
 
