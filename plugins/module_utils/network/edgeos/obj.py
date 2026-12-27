@@ -8,7 +8,7 @@ import copy
 import re
 import shlex
 
-from ansible.module_utils._text import to_native
+from ansible.module_utils.common.text.converters import to_native
 from ansible_collections.lemchenet.edgeos.plugins.module_utils.network.edgeos import purge, tree
 from ansible_collections.lemchenet.edgeos.plugins.module_utils.network.edgeos.declare import (
     apply, commit_spec, running_tree)

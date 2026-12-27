@@ -243,7 +243,7 @@ ROUTER=192.0.2.1 JUMP=jump.example.com tests/live/run
 
 Nothing is released from this repository yet. The first release is 3.0.0: versions 1 and 2 were private.
 
-- **Tested:** 175 unit tests and `ansible-test sanity`, with the newest ansible-core and with 2.20.
+- **Tested:** 179 unit tests and `ansible-test sanity`, with the newest ansible-core and with 2.20.
 - **On a router:** used on one EdgeRouter 4. Only `edgeos_static_host` has a repeatable test there, for
   version 2.0.0. No other model was tried.
 - **Not tested on a router:** the modules for site-to-site VPN, SNMP v3, sFlow, the advanced queue and

@@ -249,8 +249,6 @@ def main():
     module = AnsibleModule(argument_spec=spec,
                            supports_check_mode=True)
 
-    warnings = list()
-
     gather_subset = module.params['gather_subset']
 
     runable_subsets = set()
@@ -301,7 +299,7 @@ def main():
         key = 'ansible_net_%s' % key
         ansible_facts[key] = value
 
-    module.exit_json(ansible_facts=ansible_facts, warnings=warnings)
+    module.exit_json(ansible_facts=ansible_facts)
 
 
 if __name__ == '__main__':

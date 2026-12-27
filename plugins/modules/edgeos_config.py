@@ -191,7 +191,7 @@ backup_path:
   sample: /playbooks/ansible/backup/edgeos_config.2016-07-16@22:28:34
 """
 
-from ansible.module_utils._text import to_native
+from ansible.module_utils.common.text.converters import to_native
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.config import NetworkConfig
 from ansible_collections.lemchenet.edgeos.plugins.module_utils.network.edgeos.edgeos import load_config, get_config, run_commands, confirm_pending
@@ -367,9 +367,7 @@ def main():
         supports_check_mode=True
     )
 
-    warnings = list()
-
-    result = dict(changed=False, warnings=warnings)
+    result = dict(changed=False)
 
     confirm_timeout = module.params['confirm_timeout']
     if confirm_timeout is not None and not 1 <= confirm_timeout <= 60:
@@ -379,7 +377,7 @@ def main():
         # without a rollback of its own.
         if confirm_timeout:
             module.fail_json(msg='a commit-confirm is already pending on the device: confirm it or let it roll back first')
-        warnings.append('a commit-confirm is pending on the device; this commit rolls back with it unless it is confirmed')
+        module.warn('a commit-confirm is pending on the device; this commit rolls back with it unless it is confirmed')
 
     if module.params['backup']:
         result['__backup__'] = get_config(module=module)
