@@ -89,7 +89,7 @@ compute the lines:
 | Firewall | `firewall`, `firewall_group_address`, `firewall_group_network`, `firewall_group_port`, `firewall_group_ipv6_address`, `firewall_group_ipv6_network`, `firewall_ruleset`, `firewall_ipv6_ruleset`, `firewall_modify` |
 | NAT | `nat_rule`, `port_forward` |
 | Interfaces | `interface_ethernet`, `interface_bonding`, `interface_vif`, `interface_pppoe`, `interface_vti`, `interface_loopback` |
-| Routing | `static_route`, `static_route6`, `static_interface_route`, `static_interface_route6`, `static_bfd`, `load_balance_group`, `policy_access_list` |
+| Routing | `static_route`, `static_route6`, `static_interface_route`, `static_interface_route6`, `static_bfd`, `load_balance_group`, `policy_access_list`, `policy_prefix_list`, `bgp` |
 | Services | `dhcp_relay`, `dhcp_server`, `dhcp_server_network`, `dns_forwarding`, `gui`, `lldp`, `snmp`, `ssh`, `unms`, `webproxy` |
 | System | `system`, `login_user`, `ntp`, `static_host`, `syslog`, `flow_accounting`, `offload`, `package_repository`, `traffic_analysis`, `traffic_control`, `traffic_control_advanced_queue`, `custom_attribute` |
 | VPN | `vpn_ipsec`, `vpn_ipsec_ike_group`, `vpn_ipsec_esp_group`, `vpn_ipsec_site_to_site_peer`, `vpn_l2tp_remote_access` |
@@ -251,10 +251,11 @@ ROUTER=192.0.2.1 JUMP=jump.example.com tests/live/run
 
 Versions 1 and 2 were private. [CHANGELOG.rst](CHANGELOG.rst) starts with 3.0.0.
 
-- **Tested:** 179 unit tests and `ansible-test sanity`, with the newest ansible-core and with 2.20.
+- **Tested:** 182 unit tests and `ansible-test sanity`, with the newest ansible-core and with 2.20.
 - **On a router:** used on one EdgeRouter 4. `tests/live/run apply` passed there for 3.0.0, with ansible-core
   2.22: it commits, confirms, saves and removes one `edgeos_static_host`. No other model was tried.
-- **Not tested on a router:** the modules for site-to-site VPN, SNMP v3, sFlow, the advanced queue and
+- **Not tested on a router:** `edgeos_bgp` and `edgeos_policy_prefix_list`. Their options come from the command
+  templates of EdgeOS v3.0.0. The modules for site-to-site VPN, SNMP v3, sFlow, the advanced queue and
   PPPoE were only loaded in check mode, never committed. The rollback was not triggered with 3.0.0.
 
 ## Licence
