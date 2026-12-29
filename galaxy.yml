@@ -1,6 +1,6 @@
 namespace: lemchenet
 name: edgeos
-version: 3.0.0
+version: 3.1.0
 readme: README.md
 authors:
   - Valdemar Lemche (https://github.com/atterdag)

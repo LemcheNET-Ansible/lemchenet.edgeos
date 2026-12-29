@@ -6,6 +6,20 @@ lemchenet.edgeos Release Notes
 
 This changelog describes changes after version 2.4.0.
 
+v3.1.0
+======
+
+Release Summary
+---------------
+
+BGP and prefix lists can be declared. Nothing else changed in the modules.
+
+New Modules
+-----------
+
+- lemchenet.edgeos.edgeos_bgp - Declare the BGP router on EdgeOS
+- lemchenet.edgeos.edgeos_policy_prefix_list - Declare an IPv4 prefix list on EdgeOS
+
 v3.0.0
 ======
 
