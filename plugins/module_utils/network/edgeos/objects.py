@@ -476,6 +476,49 @@ OBJECTS = dict(
                     action=Str('What to do with a match.', choices=['permit', 'deny']),
                     description=description('rule'),
                     source=access_list_endpoint('source'), destination=access_list_endpoint('destination'))),
+    policy_prefix_list=Object(
+        'policy prefix-list {name}', 'an IPv4 prefix list', name('list'), added='3.1.0',
+        example=dict(name='FROM_CLUSTER', rules=[dict(number=10, action='permit', prefix='198.51.100.10/32')]),
+        note='A prefix that matches no rule is denied.',
+        description=description('list'),
+        rules=Table('The rules. A complete list.', 'rule', 'number', 'Rule number, 1 to 65535.', 'int',
+                    action=Str('What to do with a match.', choices=['permit', 'deny']),
+                    description=description('rule'), prefix=Str('Network to match.'),
+                    ge=Int('Match prefixes in the network that are at least this long, 0 to 32.'),
+                    le=Int('Match prefixes in the network that are at most this long, 0 to 32.'))),
+    bgp=Object(
+        'protocols bgp {asn}', 'the BGP router', dict(asn=Int('AS number of the router, 1 to 4294967294.')),
+        added='3.1.0',
+        example=dict(asn=64512, parameters=dict(router_id='192.0.2.1', log_neighbor_changes=True), neighbors=[
+            dict(address='192.0.2.31', remote_as=64513, passive=True, maximum_prefix=10,
+                 soft_reconfiguration_inbound=True, timers=dict(keepalive=3, holdtime=9),
+                 prefix_list=dict(**{'import': 'FROM_CLUSTER', 'export': 'NOTHING'}))]),
+        note='EdgeOS runs one BGP router. Peer groups, address families and redistribution have no options here.',
+        network=List('Networks to announce. A complete list.'),
+        maximum_paths=Dict('How many equal routes to use at once. EdgeOS defaults to one.',
+                           ebgp=Int('Routes from other AS numbers, 2 to 64.'),
+                           ibgp=Int('Routes from the own AS number, 2 to 64.')),
+        parameters=Dict('General settings.', router_id=Str('Router ID, an IPv4 address.'),
+                        log_neighbor_changes=Flag('Log when a session comes up or goes down, and why.')),
+        neighbors=Table(
+            'The neighbors. A complete list.', 'neighbor', 'address', 'Address of the neighbor.',
+            description=description('neighbor'), remote_as=Int('AS number of the neighbor. EdgeOS requires it.'),
+            password=Secret('Password for the TCP MD5 signature of the session.'),
+            passive=Flag('Wait for the neighbor to open the session.'),
+            shutdown=Flag('Keep the neighbor configured, without a session.'),
+            ebgp_multihop=Int('Hops allowed to a neighbor in another AS that is not directly connected, 1 to 255.'),
+            update_source=Str('Address or interface to open the session from.'),
+            maximum_prefix=Int('Close the session when the neighbor announces more networks than this.'),
+            soft_reconfiguration_inbound=Flag('Keep what the neighbor announced, so a filter can change without a new '
+                                              'session.', 'soft-reconfiguration inbound'),
+            bfd=Flag('Close the session when BFD loses the neighbor.', 'fall-over bfd'),
+            timers=Dict('Timers of the session.',
+                        keepalive=Int('Seconds between keepalives. EdgeOS defaults to V(60).'),
+                        holdtime=Int('Seconds without a keepalive until the session closes, 0 for never or 3 to 65535. '
+                                     'EdgeOS defaults to V(180).')),
+            prefix_list=Dict('Prefix lists, declared with M(lemchenet.edgeos.edgeos_policy_prefix_list).',
+                             **{'import': Str('Filter for what the neighbor announces.'),
+                                'export': Str('Filter for what is announced to the neighbor.')}))),
 
     # NAT
     nat_rule=Object(

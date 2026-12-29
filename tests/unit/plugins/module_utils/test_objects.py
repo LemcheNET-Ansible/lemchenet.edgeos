@@ -236,3 +236,21 @@ def test_pppoe_on_an_interface_and_a_vlan():
                                'set interfaces ethernet eth0 pppoe 0 firewall in name WAN_IN']
     with pytest.raises(ValueError, match='interface_pppoe first'):
         present('firewall_ruleset', dict(name='WAN_IN', interfaces=[dict(interface='pppoe9', direction='in')]), config)
+
+
+def test_bgp_neighbors_are_exact():
+    config = tree.parse_commands("""
+set policy prefix-list IN rule 10 action permit
+set protocols bgp 64512 neighbor 192.0.2.31 remote-as 64513
+set protocols bgp 64512 neighbor 192.0.2.31 password hush
+set protocols bgp 64512 neighbor 192.0.2.31 soft-reconfiguration inbound
+set protocols bgp 64512 neighbor 192.0.2.32 remote-as 64513
+""")
+    ctx = Context()
+    commands = present('bgp', dict(asn=64512, neighbors=[
+        dict(address='192.0.2.31', remote_as=64513, prefix_list={'import': 'IN'})]), config, ctx)
+    assert sorted(commands) == [
+        'delete protocols bgp 64512 neighbor 192.0.2.31 soft-reconfiguration',
+        'delete protocols bgp 64512 neighbor 192.0.2.32',
+        'set protocols bgp 64512 neighbor 192.0.2.31 prefix-list import IN']
+    assert ctx.kept  # the password stays, and edgeos_purge knows

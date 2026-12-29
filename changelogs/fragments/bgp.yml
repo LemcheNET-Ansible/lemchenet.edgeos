@@ -1,0 +1,3 @@
+minor_changes:
+  - edgeos_bgp - new module for the BGP router and its neighbors.
+  - edgeos_policy_prefix_list - new module for IPv4 prefix lists.
