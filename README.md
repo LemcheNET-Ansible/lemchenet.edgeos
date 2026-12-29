@@ -30,12 +30,20 @@ The first commit imports the upstream files unchanged; `git diff <that commit>` 
 
 ## Install
 
+It is not on Ansible Galaxy yet. Put it in `requirements.yml` with the two collections it needs, so that
+nothing has to come from Galaxy:
+
 ```yaml
-# requirements.yml
 collections:
-  - name: git+https://github.com/LemcheNET-Ansible/lemchenet.edgeos.git
+  - name: https://github.com/LemcheNET-Ansible/lemchenet.edgeos.git
     type: git
-    version: v3.0.0  # a release tag
+    version: v3.0.0
+  - name: https://github.com/ansible-collections/ansible.netcommon.git
+    type: git
+    version: v8.8.1
+  - name: https://github.com/ansible-collections/ansible.utils.git
+    type: git
+    version: v6.1.1
 ```
 
 ```bash
